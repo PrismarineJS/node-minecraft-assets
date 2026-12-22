@@ -2,6 +2,7 @@ const mcDataToNode = require('./lib/loader')
 const cache = {} // prevent reindexing when requiring multiple time the same version
 
 function getVersion (mcVersion) {
+  if (mcVersion == null) { return null }
   if (cache[mcVersion]) { return cache[mcVersion] }
   const mcData = data[mcVersion]
   if (mcData == null) { return null }
@@ -12,7 +13,7 @@ function getVersion (mcVersion) {
 
 function toMajor (version) {
   const [a, b] = (version + '').split('.')
-  return a + '.' + b
+  return b !== undefined ? a + '.' + b : a
 }
 
 function minor (version) {
@@ -20,13 +21,26 @@ function minor (version) {
   return parseInt(c, 10)
 }
 
+function yearDrop (version) {
+  const [, b = '0', c = '0'] = (version + '').split('.')
+  return parseInt(b, 10) * 100 + parseInt(c, 10)
+}
+
 module.exports = function (mcVersion) {
+  if (mcVersion == null) { return null }
+  const normalized = String(mcVersion).replace(/^pc_/, '')
   // Check exact version first
-  let assets = getVersion(mcVersion)
+  let assets = getVersion(normalized)
   if (assets) { return assets }
   // If not found, resort to the last of major
-  assets = getVersion(lastOfMajor[toMajor(mcVersion)])
-  return assets
+  assets = getVersion(lastOfMajor[toMajor(normalized)])
+  if (assets) { return assets }
+  // For year-based versions (26.x+), fall back to the latest bundled drop in that release year
+  const [firstPart] = normalized.split('.')
+  if (/^\d+$/.test(firstPart) && parseInt(firstPart, 10) >= 26) {
+    return getVersion(lastOfYear[firstPart])
+  }
+  return null
 }
 
 const data = {
@@ -189,6 +203,7 @@ const data = {
 module.exports.versions = Object.keys(data)
 
 const lastOfMajor = {}
+const lastOfYear = {}
 for (const version in data) {
   const major = toMajor(version)
   if (lastOfMajor[major]) {
@@ -197,5 +212,11 @@ for (const version in data) {
     }
   } else {
     lastOfMajor[major] = version
+  }
+  const [yearPart] = (version + '').split('.')
+  if (/^\d+$/.test(yearPart) && parseInt(yearPart, 10) >= 26) {
+    if (!lastOfYear[yearPart] || yearDrop(lastOfYear[yearPart]) < yearDrop(version)) {
+      lastOfYear[yearPart] = version
+    }
   }
 }

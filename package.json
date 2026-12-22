@@ -5,7 +5,7 @@
   "main": "index.js",
   "tonicExampleFilename": "example.js",
   "scripts": {
-    "test": "npm run lint",
+    "test": "npm run lint && node test/loader.test.js",
     "lint": "standard",
     "fix": "standard --fix",
     "prepare": "npm install require-self && require-self"
